@@ -187,6 +187,21 @@ public class IntentClassifier {
             return new ClassificationResult(context.getLastIntent(), 0.96, true);
         }
 
+        // Educational and Informational Query Priority Check
+        // Ensures educational questions (e.g. definitions, comparisons, best practices) are never misclassified as incidents
+        if (isEducationalQuery(lower)) {
+            if (lower.contains("why flagged") || lower.contains("explain scan") || lower.contains("explain result") || 
+                lower.contains("why score") || (lower.contains("why") && lower.contains("flagged")) || lower.contains("why is this suspicious") ||
+                lower.contains("why did prahar flag") || lower.contains("explain detection") || lower.contains("false positive") || lower.contains("falsely flagged")) {
+                return new ClassificationResult(NlpIntent.EXPLAIN_SCAN, 0.96, false);
+            }
+            if (lower.contains("how to report") || lower.contains("report fraud") || lower.contains("file complaint") || lower.contains("cyber cell complaint") ||
+                lower.contains("helpline") || lower.contains("help line") || lower.contains("1930")) {
+                return new ClassificationResult(NlpIntent.FRAUD_REPORTING, 0.95, false);
+            }
+            return new ClassificationResult(NlpIntent.GENERAL_CYBER_SAFETY, 0.96, false);
+        }
+
         // 3. Primary Intent Classification (Prevent keyword collision on purely informational queries)
 
         // Assistant Identity & Capabilities
@@ -233,7 +248,9 @@ public class IntentClassifier {
 
         // Fake Shopping & E-Commerce Scams (Orders, fake merchant websites, suspicious sellers)
         if (lower.contains("fake shopping") || lower.contains("shopping scam") || lower.contains("fake store") ||
-            lower.contains("fake ecommerce") || lower.contains("fake website") || lower.contains("fake webpage") ||
+            lower.contains("fake ecommerce") ||
+            (lower.contains("fake website") && (lower.contains("order") || lower.contains("buy") || lower.contains("bought") || lower.contains("item") || lower.contains("product") || lower.contains("pay") || lower.contains("paid") || lower.contains("deliver") || lower.contains("cod"))) ||
+            (lower.contains("fake webpage") && (lower.contains("order") || lower.contains("buy") || lower.contains("bought") || lower.contains("item") || lower.contains("product") || lower.contains("pay") || lower.contains("paid") || lower.contains("deliver") || lower.contains("cod"))) ||
             (lower.contains("shopping") && (lower.contains("fake") || lower.contains("scam") || lower.contains("fraud") || lower.contains("cheat") || lower.contains("suspicious"))) ||
             ((lower.contains("order") || lower.contains("ordered") || lower.contains("bought") || lower.contains("purchased") || lower.contains("item") || lower.contains("product")) &&
              (lower.contains("fake") || lower.contains("scam") || lower.contains("fraud") || lower.contains("suspicious") || lower.contains("bogus") || lower.contains("shopping") || lower.contains("unknown site"))) ||
@@ -500,6 +517,107 @@ public class IntentClassifier {
 
         // Ambiguous Query
         return new ClassificationResult(NlpIntent.AMBIGUOUS_QUERY, 0.40, false);
+    }
+
+    public static boolean isEducationalQuery(String lower) {
+        if (lower == null || lower.isBlank()) return false;
+        String trimmed = lower.trim().replaceAll("[?.!]+$", "").trim();
+
+        // 1. Negative check: if there is an active incident indicator, it is NOT purely educational
+        boolean hasActiveIncident =
+                lower.contains("i clicked") || lower.contains("i have clicked") || lower.contains("clicked a") || lower.contains("clicked the") ||
+                lower.contains("i entered") || lower.contains("i have entered") || lower.contains("entered my") ||
+                lower.contains("i shared") || lower.contains("i have shared") || lower.contains("shared my") || lower.contains("gave my") ||
+                lower.contains("i paid") || lower.contains("i have paid") || lower.contains("paid for") || lower.contains("paid online") ||
+                lower.contains("i lost") || lower.contains("lost money") || lower.contains("lost my") ||
+                lower.contains("debited from") || lower.contains("deducted from") || lower.contains("money deducted") || lower.contains("money debited") ||
+                lower.contains("got scammed") || lower.contains("was scammed") || lower.contains("am i cooked") ||
+                lower.contains("i installed") || lower.contains("i downloaded") ||
+                lower.contains("hacked my") || lower.contains("my account was hacked");
+
+        if (hasActiveIncident) {
+            return false;
+        }
+
+        // 2. Exact or leading educational questions / comparisons / definitions
+        if (trimmed.equals("what is phishing") || trimmed.equals("what is a phishing website") ||
+            trimmed.equals("what are phishing websites") || trimmed.equals("what is phishing website") ||
+            trimmed.equals("what is smishing") || trimmed.equals("what is vishing") ||
+            trimmed.equals("what is otp") || trimmed.equals("what is an otp") ||
+            trimmed.equals("what is upi") || trimmed.equals("what is a upi") ||
+            trimmed.equals("what are online scams") || trimmed.equals("what is an online scam") ||
+            trimmed.equals("what is a fake website") || trimmed.equals("what are fake websites") ||
+            trimmed.equals("what are suspicious links") || trimmed.equals("what is a suspicious link") ||
+            trimmed.equals("is https enough to trust a website") || trimmed.equals("is https enough") ||
+            trimmed.equals("why do scammers ask for otp") || trimmed.equals("why scammers ask for otp") ||
+            trimmed.equals("how do i protect my upi account") || trimmed.equals("how to protect upi account") ||
+            trimmed.equals("how do i protect my bank account") || trimmed.equals("how to protect bank account") ||
+            trimmed.equals("how do i recognize suspicious links") || trimmed.equals("how can i recognize suspicious links") ||
+            trimmed.equals("how can i identify a fake website") || trimmed.equals("how do i identify a fake website") ||
+            trimmed.equals("how to spot a fake website") || trimmed.equals("how do i recognize a fake website") ||
+            trimmed.equals("difference between phishing and smishing") || trimmed.equals("how do phishing and smishing differ") ||
+            trimmed.equals("phishing vs smishing") || trimmed.equals("what is the difference between phishing and scam")) {
+            return true;
+        }
+
+        // 3. Comparison queries (e.g. "differ", "difference", "vs", "versus")
+        if (lower.contains("differ") || lower.contains("difference") || lower.contains(" vs ") || lower.contains(" versus ")) {
+            if (lower.contains("phishing") || lower.contains("smishing") || lower.contains("vishing") ||
+                lower.contains("scam") || lower.contains("fraud") || lower.contains("spoof") ||
+                lower.contains("malware") || lower.contains("ransomware") || lower.contains("https") ||
+                lower.contains("otp") || lower.contains("upi")) {
+                return true;
+            }
+        }
+
+        // 4. Questions asking "why do scammers ...", "why scammers ...", "why do they ask for ..."
+        if (lower.contains("why do scammers") || lower.contains("why scammers") || lower.contains("why do attackers") || lower.contains("why attackers")) {
+            return true;
+        }
+
+        // 5. Questions asking how to recognize, identify, spot, detect fake websites, suspicious links, phishing, scams
+        if (lower.contains("how do i recognize") || lower.contains("how can i recognize") || lower.contains("how to recognize") ||
+            lower.contains("how do i identify") || lower.contains("how can i identify") || lower.contains("how to identify") ||
+            lower.contains("how do i spot") || lower.contains("how can i spot") || lower.contains("how to spot") ||
+            lower.contains("how do i detect") || lower.contains("how can i detect") || lower.contains("how to detect") ||
+            lower.contains("how do we detect") || lower.contains("how can we detect")) {
+            if (lower.contains("link") || lower.contains("url") || lower.contains("website") || lower.contains("site") ||
+                lower.contains("phishing") || lower.contains("scam") || lower.contains("fraud") || lower.contains("fake")) {
+                return true;
+            }
+        }
+
+        // 6. Questions asking how to protect, secure, prevent without active incident
+        if (lower.contains("how do i protect") || lower.contains("how can i protect") || lower.contains("how to protect") ||
+            lower.contains("how do i secure") || lower.contains("how can i secure") || lower.contains("how to secure") ||
+            lower.contains("how to stay safe") || lower.contains("how can i stay safe") || lower.contains("how do i stay safe")) {
+            if (lower.contains("upi") || lower.contains("bank") || lower.contains("account") || lower.contains("online") ||
+                lower.contains("myself") || lower.contains("phone") || lower.contains("device") || lower.contains("password")) {
+                return true;
+            }
+        }
+
+        // 7. HTTPS safety questions
+        if (lower.contains("is https") || lower.contains("does https") || lower.contains("https enough") || lower.contains("https safe")) {
+            return true;
+        }
+
+        // 8. General question words at start of query
+        if (lower.startsWith("what is ") || lower.startsWith("what are ") || lower.startsWith("how does ") ||
+            lower.startsWith("explain ") || lower.startsWith("define ") || lower.startsWith("can you explain ") ||
+            lower.startsWith("tell me about ")) {
+            if (lower.contains("phishing") || lower.contains("smishing") || lower.contains("vishing") ||
+                lower.contains("scam") || lower.contains("fraud") || lower.contains("link") ||
+                lower.contains("url") || lower.contains("website") || lower.contains("otp") ||
+                lower.contains("upi") || lower.contains("2fa") || lower.contains("mfa") ||
+                lower.contains("firewall") || lower.contains("antivirus") || lower.contains("malware") ||
+                lower.contains("ransomware") || lower.contains("session") || lower.contains("cookie") ||
+                lower.contains("spoofing") || lower.contains("identity theft") || lower.contains("social engineering")) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static boolean isFollowUpQuery(String lower) {

@@ -10,6 +10,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -1549,6 +1551,236 @@ class ChatServiceTest {
         assertFalse(res2.getReply().contains(genericTriage), "Turn 2 must not return generic intake triage");
         assertFalse(res3.getReply().contains(genericTriage), "Turn 3 must not return generic intake triage");
         assertNotEquals(res2.getReply().trim(), res3.getReply().trim(), "Turn 3 must not repeat Turn 2 verbatim");
+    }
+
+    // =========================================================================
+    // SECTION 10: VERIFICATION OF THE 15 SPECIFIED SCENARIOS
+    // =========================================================================
+
+    @Test
+    @DisplayName("Scenario 1: 'What is phishing?' -> Explains phishing clearly without incident questionnaire")
+    void testScenario1_WhatIsPhishing() {
+        ChatRequest req = new ChatRequest();
+        req.setMessage("What is phishing?");
+        ChatResponse res = chatService.processChat(req);
+
+        assertEquals("GENERAL_CYBER_SAFETY", res.getIntent());
+        assertTrue(res.getReply().toLowerCase().contains("phishing"));
+        assertFalse(res.getReply().contains("Did you pay online"));
+        assertFalse(res.getReply().contains("Was the money actually debited"));
+    }
+
+    @Test
+    @DisplayName("Scenario 2: 'What is a phishing website?' -> Explains phishing website clearly")
+    void testScenario2_WhatIsPhishingWebsite() {
+        ChatRequest req = new ChatRequest();
+        req.setMessage("What is a phishing website?");
+        ChatResponse res = chatService.processChat(req);
+
+        assertEquals("GENERAL_CYBER_SAFETY", res.getIntent());
+        assertTrue(res.getReply().toLowerCase().contains("phishing website") || res.getReply().toLowerCase().contains("phishing"));
+        assertTrue(res.getReply().toLowerCase().contains("fake") || res.getReply().toLowerCase().contains("mimic") || res.getReply().toLowerCase().contains("fraudulent"));
+        assertFalse(res.getReply().contains("Did you pay online"));
+    }
+
+    @Test
+    @DisplayName("Scenario 3: 'How do phishing and smishing differ?' -> Directly compares phishing and smishing")
+    void testScenario3_PhishingVsSmishing() {
+        ChatRequest req = new ChatRequest();
+        req.setMessage("How do phishing and smishing differ?");
+        ChatResponse res = chatService.processChat(req);
+
+        assertEquals("GENERAL_CYBER_SAFETY", res.getIntent());
+        assertTrue(res.getReply().toLowerCase().contains("phishing"));
+        assertTrue(res.getReply().toLowerCase().contains("smishing"));
+        assertTrue(res.getReply().toLowerCase().contains("sms"));
+    }
+
+    @Test
+    @DisplayName("Scenario 4: 'How do I protect my UPI account?' -> Clear UPI protection guidance")
+    void testScenario4_ProtectUpiAccount() {
+        ChatRequest req = new ChatRequest();
+        req.setMessage("How do I protect my UPI account?");
+        ChatResponse res = chatService.processChat(req);
+
+        assertEquals("GENERAL_CYBER_SAFETY", res.getIntent());
+        assertTrue(res.getReply().toLowerCase().contains("upi"));
+        assertTrue(res.getReply().toLowerCase().contains("pin"));
+        assertFalse(res.getReply().contains("Did you pay online"));
+    }
+
+    @Test
+    @DisplayName("Scenario 5: 'I clicked a suspicious link.' -> Immediate containment actions")
+    void testScenario5_ClickedSuspiciousLink() {
+        ChatRequest req = new ChatRequest();
+        req.setMessage("I clicked a suspicious link.");
+        ChatResponse res = chatService.processChat(req);
+
+        assertEquals("PHISHING_URL_ANALYSIS", res.getIntent());
+        assertNotNull(res.getReply());
+        assertTrue(res.getReply().toLowerCase().contains("link") || res.getReply().toLowerCase().contains("disconnect") || res.getReply().toLowerCase().contains("password"));
+    }
+
+    @Test
+    @DisplayName("Scenario 6: 'I entered my password on a fake website.' -> Credential compromise triage")
+    void testScenario6_EnteredPasswordOnFakeWebsite() {
+        ChatRequest req = new ChatRequest();
+        req.setMessage("I entered my password on a fake website.");
+        ChatResponse res = chatService.processChat(req);
+
+        assertTrue("OTP_DISCLOSURE".equals(res.getIntent()) || "ACCOUNT_COMPROMISE".equals(res.getIntent()));
+        assertTrue(res.getReply().toLowerCase().contains("password") || res.getReply().toLowerCase().contains("freeze") || res.getReply().toLowerCase().contains("bank"));
+    }
+
+    @Test
+    @DisplayName("Scenario 7: 'I shared an OTP.' -> Immediate OTP disclosure guidance")
+    void testScenario7_SharedOtp() {
+        ChatRequest req = new ChatRequest();
+        req.setMessage("I shared an OTP.");
+        ChatResponse res = chatService.processChat(req);
+
+        assertEquals("OTP_DISCLOSURE", res.getIntent());
+        assertTrue(res.getReply().toLowerCase().contains("freeze") || res.getReply().toLowerCase().contains("bank") || res.getReply().toLowerCase().contains("1930"));
+    }
+
+    @Test
+    @DisplayName("Scenario 8: 'I lost money through UPI.' -> Urgent financial fraud guidance")
+    void testScenario8_LostMoneyThroughUpi() {
+        ChatRequest req = new ChatRequest();
+        req.setMessage("I lost money through UPI.");
+        ChatResponse res = chatService.processChat(req);
+
+        assertEquals("UPI_FRAUD", res.getIntent());
+        assertTrue(res.getReply().contains("1930") || res.getReply().contains("cybercrime.gov.in"));
+    }
+
+    @Test
+    @DisplayName("Scenario 9: 'I lost my phone.' -> Stolen phone workflow (CEIR, SIM, banking)")
+    void testScenario9_LostMyPhone() {
+        ChatRequest req = new ChatRequest();
+        req.setMessage("I lost my phone.");
+        ChatResponse res = chatService.processChat(req);
+
+        assertEquals("STOLEN_PHONE", res.getIntent());
+        assertTrue(res.getReply().toLowerCase().contains("sim"));
+        assertTrue(res.getReply().contains("CEIR") || res.getReply().contains("ceir.gov.in"));
+    }
+
+    @Test
+    @DisplayName("Scenario 10: 'What should I do now?' -> Contextual continuation without resetting")
+    void testScenario10_ContextualFollowUpWhatShouldIDoNow() {
+        ChatRequest turn1 = new ChatRequest();
+        turn1.setMessage("I clicked a suspicious link.");
+        ChatResponse res1 = chatService.processChat(turn1);
+
+        ChatRequest turn2 = new ChatRequest();
+        turn2.setMessage("I entered my password on a fake website.");
+        turn2.setConversationHistory(List.of(
+                new ChatMessageDto("user", "I clicked a suspicious link."),
+                new ChatMessageDto("assistant", res1.getReply())
+        ));
+        ChatResponse res2 = chatService.processChat(turn2);
+
+        ChatRequest turn3 = new ChatRequest();
+        turn3.setMessage("What should I do now?");
+        turn3.setConversationHistory(List.of(
+                new ChatMessageDto("user", "I clicked a suspicious link."),
+                new ChatMessageDto("assistant", res1.getReply()),
+                new ChatMessageDto("user", "I entered my password on a fake website."),
+                new ChatMessageDto("assistant", res2.getReply())
+        ));
+        ChatResponse res3 = chatService.processChat(turn3);
+
+        assertTrue(res3.isFollowUp());
+        assertFalse(res3.getReply().contains("Could you share a few more details about what you're dealing with?"));
+    }
+
+    @Test
+    @DisplayName("Scenario 11: Predefined questions execution")
+    void testScenario11_PredefinedQuestions() {
+        String[] predefined = {
+                "What is phishing?",
+                "How do I recognize a fake website?",
+                "What is golden hour?",
+                "What is a firewall?"
+        };
+
+        for (String q : predefined) {
+            ChatRequest req = new ChatRequest();
+            req.setMessage(q);
+            ChatResponse res = chatService.processChat(req);
+            assertNotNull(res.getReply());
+            assertFalse(res.getReply().isBlank());
+        }
+    }
+
+    @Test
+    @DisplayName("Scenario 12: Quick-reply buttons and suggestions generation")
+    void testScenario12_QuickReplyButtons() {
+        ChatRequest req = new ChatRequest();
+        req.setMessage("I lost money through UPI.");
+        ChatResponse res = chatService.processChat(req);
+
+        assertNotNull(res.getFollowUpSuggestions());
+        assertFalse(res.getFollowUpSuggestions().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Scenario 13: Chat history preservation and multi-turn bounded context")
+    void testScenario13_ChatHistoryPreservation() {
+        List<ChatMessageDto> history = new ArrayList<>();
+        history.add(new ChatMessageDto("user", "What is phishing?"));
+        history.add(new ChatMessageDto("assistant", "Phishing is a deceptive social engineering attack."));
+
+        ChatRequest req = new ChatRequest();
+        req.setMessage("How do I spot it?");
+        req.setConversationHistory(history);
+
+        ChatResponse res = chatService.processChat(req);
+        assertEquals("GENERAL_CYBER_SAFETY", res.getIntent());
+        assertTrue(res.getReply().toLowerCase().contains("red flags") || res.getReply().toLowerCase().contains("indicators") || res.getReply().toLowerCase().contains("domain"));
+    }
+
+    @Test
+    @DisplayName("Scenario 14: API failure and graceful transparent fallback")
+    void testScenario14_ApiFailureAndFallback() {
+        ReflectionTestUtils.setField(chatService, "aiProvider", "groq");
+        ReflectionTestUtils.setField(chatService, "aiApiKey", "gsk_invalid_test_key_simulating_outage");
+
+        ChatRequest req = new ChatRequest();
+        req.setMessage("What is phishing?");
+
+        ChatResponse res = chatService.processChat(req);
+        assertNotNull(res);
+        assertFalse(res.isLiveAi());
+        assertTrue(res.getProvider().contains("fallback") || res.getProvider().contains("groq"));
+        assertTrue(res.getReply().toLowerCase().contains("phishing"));
+
+        // Reset
+        ReflectionTestUtils.setField(chatService, "aiProvider", "none");
+        ReflectionTestUtils.setField(chatService, "aiApiKey", "");
+    }
+
+    @Test
+    @DisplayName("Scenario 15: Authentication and conversation isolation")
+    void testScenario15_AuthenticationAndIsolation() {
+        // Conversation A: Stolen phone
+        ChatRequest reqA = new ChatRequest();
+        reqA.setMessage("What should I do now?");
+        reqA.setConversationHistory(List.of(
+                new ChatMessageDto("user", "My phone was stolen."),
+                new ChatMessageDto("assistant", "Block your SIM and CEIR.")
+        ));
+        ChatResponse resA = chatService.processChat(reqA);
+        assertEquals("STOLEN_PHONE", resA.getIntent());
+
+        // Conversation B: Independent general question, no bleed from conversation A
+        ChatRequest reqB = new ChatRequest();
+        reqB.setMessage("What is phishing?");
+        reqB.setConversationHistory(Collections.emptyList());
+        ChatResponse resB = chatService.processChat(reqB);
+        assertEquals("GENERAL_CYBER_SAFETY", resB.getIntent());
+        assertFalse(resB.getReply().toLowerCase().contains("ceir"));
     }
 }
 
