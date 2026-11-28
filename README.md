@@ -34,7 +34,7 @@ Step-by-step incident containment and reporting workflows:
 * **Dispute Letter Generator:** Automatically compiles formal complaint drafts addressed to Bank Branch Managers and Cyber Crime Police quoting the **RBI Zero-Liability Circular** (`RBI/2017-18/15`) and **IT Act 2000** (`Sections 43A, 66C, 66D`).
 * **Incident Lifecycle Tracker:** Interactive checklists with real-time status progression (`Action Required`, `Report Prepared`, `Submitted Externally`, `Resolved`).
 
-### 5. Real-Time Alerts & Persistent Notification Centre (Phase 21)
+### 5. Real-Time Alerts & Persistent Notification Centre
 * **Real Application Events Only:** Alerts generated strictly from verified scans (risk $\ge 35$), suspicious QR/screenshots, and fraud incidents. Zero synthetic fabrication.
 * **Server-Sent Events (SSE):** One-way real-time alert pushes with bounded user connection limits, 25s heartbeat keep-alives, and automatic reconnection.
 * **Strict Ownership & Idempotency:** DB-level authorization checks preventing cross-user alert leakage; SHA-256 idempotency keys preventing alert duplicates.
@@ -80,7 +80,7 @@ MySQL 8.0 Database (Port 3306)     FastAPI ML Service (Port 8000)       Google G
 
 ## 🚀 Deployment & Startup Instructions
 
-### Option A: Docker Compose Deployment (Recommended for Production)
+### Option A: Docker Compose Deployment
 
 #### Prerequisites
 - Docker Engine 24+ and Docker Compose v2.20+
@@ -254,16 +254,16 @@ All tests have been independently executed and verified on the current source re
 
 ---
 
-## 🎓 Final Academic Submission & Viva Dossier (Phases 31–36)
+## 🎓 Final Academic Submission & Viva Dossier
 
 For academic evaluators, university project guides, and external viva examiners, complete consolidated documentation is provided in `docs/`:
-* 📋 **[Final Packaging Report (Phase 36)](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_36_PACKAGING_REPORT.md)**: Verification of included/excluded files, startup commands, and submission readiness.
-* 📑 **[Release Signoff Matrix (Phase 35)](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_35_RELEASE_SIGNOFF.md)**: Multi-category assessment for academic evaluation vs. production staging.
-* 🚀 **[Final Demonstration Guide (Phase 35)](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_35_FINAL_DEMO.md)**: Safe 5-step live demonstration runbook with expected empirical behaviors.
-* 🧪 **[End-to-End Regression Report (Phase 34)](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_34_REGRESSION_REPORT.md)**: Detailed test logs across all 186 automated test cases.
-* 🔬 **[ML Baseline & Evaluation Results (Phase 33)](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_33_EVALUATION_RESULTS.md)**: Empirical comparison against 4 baselines, Wilson 95% CIs, and error analysis.
-* 🎯 **[Comprehensive Viva Voce Bank (Phase 32)](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_32_VIVA_BANK.md)**: 62 in-depth technical defense questions and evidence-backed answers.
-* 🖥️ **[Academic Presentation Deck (Phase 32)](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_32_PRESENTATION_CONTENT.md)**: 14-slide presentation content with structured sections.
+* 📋 **[Final Packaging Report](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_36_PACKAGING_REPORT.md)**: Verification of included/excluded files, startup commands, and submission readiness.
+* 📑 **[Release Signoff Matrix](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_35_RELEASE_SIGNOFF.md)**: Multi-category assessment for academic evaluation vs. production staging.
+* 🚀 **[Final Demonstration Guide](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_35_FINAL_DEMO.md)**: Safe 5-step live demonstration runbook with expected empirical behaviors.
+* 🧪 **[End-to-End Regression Report](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_34_REGRESSION_REPORT.md)**: Detailed test logs across all 186 automated test cases.
+* 🔬 **[ML Baseline & Evaluation Results](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_33_EVALUATION_RESULTS.md)**: Empirical comparison against 4 baselines, Wilson 95% CIs, and error analysis.
+* 🎯 **[Comprehensive Viva Voce Bank](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_32_VIVA_BANK.md)**: 62 in-depth technical defense questions and evidence-backed answers.
+* 🖥️ **[Academic Presentation Deck](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PHASE_32_PRESENTATION_CONTENT.md)**: 14-slide presentation content with structured sections.
 * 📖 **[Comprehensive Academic Project Report](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/PROJECT_REPORT.md)**: Full 21-section MCA project report adhering to academic dissertation standards.
 * 📐 **[Architecture & Data-Flow Diagrams](file:///d:/MCA%20notes/MINI%20PRO%20SIH/docs/ARCHITECTURE_DIAGRAMS.md)**: High-resolution Mermaid diagrams for architecture, scan flow, ML pipeline, and deployment.
 
