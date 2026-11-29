@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -16,6 +17,9 @@ import java.util.Optional;
 
 @Repository
 public interface URLScanRepository extends JpaRepository<URLScan, Long> {
+    @Query("SELECT s FROM URLScan s LEFT JOIN FETCH s.user LEFT JOIN FETCH s.detection WHERE s.id = :id")
+    Optional<URLScan> findWithUserAndDetectionById(@Param("id") Long id);
+
     Page<URLScan> findByUserOrderByCreatedAtDesc(User user, Pageable pageable);
     List<URLScan> findTop10ByUserOrderByCreatedAtDesc(User user);
     List<URLScan> findTop10ByOrderByCreatedAtDesc();

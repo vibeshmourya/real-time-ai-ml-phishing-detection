@@ -129,7 +129,7 @@ public class HealthController {
         }
         details.put("mlService", mlStatus);
 
-        // 3. AI / Gemini Provider Status (Non-blocking, safe configuration inspection)
+        // 3. AI / Groq Provider Status (Non-blocking, safe configuration inspection)
         try {
             Map<String, Object> aiStatus = chatService.getAiProviderStatus(probeAi);
             details.put("aiProvider", aiStatus);

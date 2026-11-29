@@ -1,10 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   MessageSquare, X, Send, Trash2, Bot, User, Sparkles, 
-  ShieldCheck, AlertTriangle, ExternalLink, RefreshCw, ChevronDown, Check, Copy, WifiOff, AlertCircle
+  ShieldCheck, AlertTriangle, RefreshCw, Check, Copy, AlertCircle
 } from 'lucide-react';
 import { useScan } from '../context/ScanContext';
 import { chatApi, ChatServiceError } from '../api/chatApi';
+import {
+  ProviderStatusBadge,
+  MessageStatusBadges,
+  CitationSourcesPanel,
+  renderFormattedMarkdown
+} from './ChatMessageWidgets';
+import { mapChatResponseToMessage } from '../utils/chatFormatters';
 
 const SUGGESTED_QUESTIONS = [
   'How do I identify a phishing link?',
@@ -47,6 +54,14 @@ export default function PraharChatbot() {
   const [isTyping, setIsTyping] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [serviceStatus, setServiceStatus] = useState(null);
+  const [conversationId, setConversationId] = useState(() => {
+    try {
+      const savedId = sessionStorage.getItem('prahar_chat_conv_id');
+      return savedId ? Number(savedId) : null;
+    } catch {
+      return null;
+    }
+  });
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -119,6 +134,9 @@ export default function PraharChatbot() {
       message: textToSend.trim(),
       conversationHistory: historyTurns
     };
+    if (conversationId) {
+      payload.conversationId = conversationId;
+    }
 
     if (chatScanContext) {
       payload.scanId = chatScanContext.scanId;
@@ -131,20 +149,14 @@ export default function PraharChatbot() {
 
     try {
       const res = await chatApi.sendMessage(payload);
+      if (res.conversationId) {
+        setConversationId(res.conversationId);
+        try {
+          sessionStorage.setItem('prahar_chat_conv_id', String(res.conversationId));
+        } catch { /* ignore storage quota */ }
+      }
 
-      const botMsg = {
-        id: 'bot_' + Date.now(),
-        role: 'assistant',
-        content: res.reply || 'I am ready to help you with your cyber safety questions.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        isLiveAi: res.isLiveAi,
-        provider: res.provider,
-        intent: res.intent,
-        isOfflineFallback: false,
-        actionChecklist: res.actionChecklist || [],
-        followUps: res.followUpSuggestions || []
-      };
-
+      const botMsg = mapChatResponseToMessage(res, 'bot');
       setMessages(prev => [...prev, botMsg]);
     } catch (err) {
       const errorMsg = {
@@ -165,18 +177,7 @@ export default function PraharChatbot() {
 
   const handleLoadOfflineGuidance = (payload, errMessage) => {
     const offlineRes = chatApi.getOfflineEmergencyGuidance(payload, { message: errMessage });
-    const botMsg = {
-      id: 'bot_offline_' + Date.now(),
-      role: 'assistant',
-      content: offlineRes.reply,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      isLiveAi: false,
-      isOfflineFallback: true,
-      provider: 'prahar_offline_cached',
-      intent: offlineRes.intent,
-      actionChecklist: offlineRes.actionChecklist || [],
-      followUps: offlineRes.followUpSuggestions || []
-    };
+    const botMsg = mapChatResponseToMessage(offlineRes, 'bot_offline');
     setMessages(prev => [...prev, botMsg]);
   };
 
@@ -189,7 +190,9 @@ export default function PraharChatbot() {
 
   const handleClearChat = () => {
     setMessages([WELCOME_MESSAGE]);
+    setConversationId(null);
     sessionStorage.removeItem('prahar_chat_messages');
+    sessionStorage.removeItem('prahar_chat_conv_id');
   };
 
   const handleCopyText = (id, text) => {
@@ -237,26 +240,9 @@ export default function PraharChatbot() {
                 <Bot className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-bold text-sm text-white truncate">Prahar Assistant</h3>
-                  
-                  {/* Honest Status Pill */}
-                  {serviceStatus && !serviceStatus.isOnline ? (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 font-medium flex items-center gap-1">
-                      <WifiOff className="w-2.5 h-2.5" /> Offline
-                    </span>
-                  ) : serviceStatus?.configured && serviceStatus?.provider !== 'none' ? (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/30 font-medium">
-                      AI: {serviceStatus.provider}
-                    </span>
-                  ) : (
-                    <span 
-                      className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 font-medium"
-                      title="Operating with verified Prahar safety rules (No external generative AI configured)"
-                    >
-                      Rule Safety Engine
-                    </span>
-                  )}
+                  <ProviderStatusBadge serviceStatus={serviceStatus} compact />
                 </div>
                 <p className="text-[11px] text-slate-300 truncate">Detect. Understand. Stay Safe.</p>
               </div>
@@ -382,9 +368,13 @@ export default function PraharChatbot() {
                         </div>
                       )}
 
-                      <div className="whitespace-pre-wrap break-words">
-                        {renderFormattedContent(msg.content)}
+                      <MessageStatusBadges msg={msg} />
+
+                      <div className={isUser ? 'whitespace-pre-wrap break-words' : 'space-y-0.5 break-words'}>
+                        {isUser ? msg.content : renderFormattedMarkdown(msg.content)}
                       </div>
+
+                      {!isUser && <CitationSourcesPanel citations={msg.citations} />}
 
                       {/* Immediate Action Checklist */}
                       {!isUser && msg.actionChecklist && msg.actionChecklist.length > 0 && !msg.isLiveAi && (
@@ -504,87 +494,4 @@ export default function PraharChatbot() {
       )}
     </>
   );
-}
-
-// Simple markdown formatter helper for bold, code, and bullet points
-function renderFormattedContent(text) {
-  if (!text) return null;
-
-  const lines = text.split('\n');
-  return lines.map((line, idx) => {
-    // Bullet points
-    if (line.startsWith('- ') || line.startsWith('* ')) {
-      return (
-        <div key={idx} className="flex items-start gap-1.5 my-0.5">
-          <span className="text-blue-600 dark:text-blue-400 font-bold shrink-0">•</span>
-          <span>{parseInline(line.substring(2))}</span>
-        </div>
-      );
-    }
-
-    // Numbered lists
-    const numMatch = line.match(/^(\d+)\.\s+(.*)/);
-    if (numMatch) {
-      return (
-        <div key={idx} className="flex items-start gap-1.5 my-0.5">
-          <span className="font-bold text-slate-500 shrink-0">{numMatch[1]}.</span>
-          <span>{parseInline(numMatch[2])}</span>
-        </div>
-      );
-    }
-
-    if (line.trim() === '') {
-      return <div key={idx} className="h-1.5" />;
-    }
-
-    return <div key={idx}>{parseInline(line)}</div>;
-  });
-}
-
-function parseInline(str) {
-  const parts = [];
-  let remaining = str;
-  let key = 0;
-
-  while (remaining.length > 0) {
-    const boldMatch = remaining.match(/\*\*(.*?)\*\*/);
-    const codeMatch = remaining.match(/`(.*?)`/);
-
-    let firstIndex = -1;
-    let matchType = null;
-    let match = null;
-
-    if (boldMatch && (codeMatch ? boldMatch.index < codeMatch.index : true)) {
-      firstIndex = boldMatch.index;
-      matchType = 'bold';
-      match = boldMatch;
-    } else if (codeMatch) {
-      firstIndex = codeMatch.index;
-      matchType = 'code';
-      match = codeMatch;
-    }
-
-    if (firstIndex === -1) {
-      parts.push(<span key={key++}>{remaining}</span>);
-      break;
-    }
-
-    if (firstIndex > 0) {
-      parts.push(<span key={key++}>{remaining.substring(0, firstIndex)}</span>);
-    }
-
-    if (matchType === 'bold') {
-      parts.push(<strong key={key++} className="font-bold">{match[1]}</strong>);
-      remaining = remaining.substring(firstIndex + match[0].length);
-    } else if (matchType === 'code') {
-      parts.push(
-        <code key={key++} className="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px] text-blue-700 dark:text-blue-300">
-          {match[1]}
-        </code>
-      );
-      remaining = remaining.substring(firstIndex + match[0].length);
-    }
-  }
-
-  return parts;
 }

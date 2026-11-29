@@ -16,5 +16,7 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
 
     List<ChatMessage> findTop20ByConversationOrderByCreatedAtAscIdAsc(ChatConversation conversation);
 
+    List<ChatMessage> findTop10ByConversationOrderByCreatedAtDescIdDesc(ChatConversation conversation);
+
     long countByConversation(ChatConversation conversation);
 }

@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Prahar Local Development Orchestrator
-    Starts FastAPI ML Service, Spring Boot Backend, and React Frontend securely.
+    Prahar 2.0 Local Development Orchestrator
+    Starts FastAPI ML Service, Spring Boot Backend (Groq + Tavily), and React Frontend securely.
 
 .DESCRIPTION
-    Launches all three Prahar services locally for testing and development.
-    Never hardcodes, logs, or echoes secret API keys.
+    Launches Prahar 2.0 services locally for development and validation.
+    Securely loads root .env variables into process scope without printing or logging API keys.
 #>
 
 param(
@@ -15,12 +15,59 @@ param(
 )
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  PRAHAR: Real-Time AI/ML Phishing Detection Platform     " -ForegroundColor Cyan
+Write-Host "  PRAHAR 2.0: Real-Time AI/ML Phishing Detection Platform " -ForegroundColor Cyan
 Write-Host "  Local Multi-Service Development Orchestrator            " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host ""
 
 $Root = $PSScriptRoot
+$DotEnvPath = Join-Path $Root ".env"
+
+# Load local .env safely into current PowerShell process (never read .env.example as live credentials)
+$LoadedVars = @{}
+if (Test-Path $DotEnvPath) {
+    foreach ($rawLine in Get-Content $DotEnvPath -Encoding UTF8) {
+        if (-not $rawLine) { continue }
+        $line = $rawLine.Trim()
+        if ($line.Length -eq 0 -or $line.StartsWith("#")) { continue }
+        if ($line.StartsWith("export ")) { $line = $line.Substring(7).Trim() }
+        $parts = $line -split "=", 2
+        if ($parts.Length -eq 2) {
+            $key = $parts[0].Trim()
+            $val = $parts[1].Trim()
+            if ($val.Length -ge 2 -and (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'")))) {
+                $val = $val.Substring(1, $val.Length - 2)
+            }
+            if ($key) {
+                $LoadedVars[$key] = $val
+                [Environment]::SetEnvironmentVariable($key, $val, "Process")
+            }
+        }
+    }
+}
+
+# Resolve effective Groq + Tavily values from process environment (never echoed)
+$EffectiveProvider = if ($env:AI_PROVIDER) { $env:AI_PROVIDER } else { "groq" }
+$EffectiveGroqModel = if ($env:GROQ_MODEL) { $env:GROQ_MODEL } else { "openai/gpt-oss-20b" }
+$HasGroqKey = -not [string]::IsNullOrWhiteSpace($env:GROQ_API_KEY)
+$HasTavilyKey = -not [string]::IsNullOrWhiteSpace($env:TAVILY_API_KEY)
+
+[Environment]::SetEnvironmentVariable("AI_PROVIDER", $EffectiveProvider, "Process")
+[Environment]::SetEnvironmentVariable("GROQ_MODEL", $EffectiveGroqModel, "Process")
+if (-not $env:GROQ_ENABLED) { [Environment]::SetEnvironmentVariable("GROQ_ENABLED", "true", "Process") }
+if (-not $env:TAVILY_ENABLED) { [Environment]::SetEnvironmentVariable("TAVILY_ENABLED", "true", "Process") }
+if (-not $env:AI_FALLBACK_ENABLED) { [Environment]::SetEnvironmentVariable("AI_FALLBACK_ENABLED", "true", "Process") }
+
+Write-Host "[Config Check]" -ForegroundColor Yellow
+if (Test-Path $DotEnvPath) {
+    Write-Host "  Environment file: Loaded (.env)" -ForegroundColor Green
+} else {
+    Write-Host "  Environment file: Root .env not found (using existing shell environment / rule fallback)" -ForegroundColor Yellow
+}
+Write-Host ("  Groq configuration: " + $(if ($HasGroqKey) { "Loaded" } else { "Missing key (Prahar NLP fallback active)" })) -ForegroundColor $(if ($HasGroqKey) { "Green" } else { "Yellow" })
+Write-Host ("  Tavily configuration: " + $(if ($HasTavilyKey) { "Loaded" } else { "Missing key (web search disabled)" })) -ForegroundColor $(if ($HasTavilyKey) { "Green" } else { "Yellow" })
+Write-Host "  Groq model: $EffectiveGroqModel" -ForegroundColor Cyan
+Write-Host ""
 
 # --- 1. Python FastAPI ML Service ---
 if (-not $SkipML) {
@@ -40,36 +87,13 @@ if (-not $SkipML) {
 if (-not $SkipBackend) {
     Write-Host "[2/3] Configuring Spring Boot Backend..." -ForegroundColor Yellow
     $BackendDir = Join-Path $Root "backend"
+    $Profile = if ($env:SPRING_PROFILES_ACTIVE -and $env:SPRING_PROFILES_ACTIVE -ne "mysql") { $env:SPRING_PROFILES_ACTIVE } else { "dev" }
 
-    $ConfigureAi = Read-Host "  Would you like to configure Google Gemini AI provider? (y/N)"
-    $AiProvider = "none"
-    $AiModel = "gemini-1.5-flash"
-    $AiUrl = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    if (-not $env:ML_SERVICE_URL) { [Environment]::SetEnvironmentVariable("ML_SERVICE_URL", "http://localhost:8000", "Process") }
+    if (-not $env:ML_SERVICE_TIMEOUT_MS) { [Environment]::SetEnvironmentVariable("ML_SERVICE_TIMEOUT_MS", "3000", "Process") }
 
-    if ($ConfigureAi -match "^[yY]") {
-        $AiProvider = "gemini"
-        Write-Host "  Enter your Gemini API key (input will NOT be echoed on screen):" -ForegroundColor Cyan
-        $SecureKey = Read-Host -AsSecureString
-        $BSTR = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($SecureKey)
-        $PlainKey = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($BSTR)
-        [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($BSTR)
-
-        $env:AI_PROVIDER = $AiProvider
-        $env:AI_API_KEY = $PlainKey
-        $env:AI_API_URL = $AiUrl
-        $env:AI_MODEL = $AiModel
-        $env:AI_TIMEOUT_MS = "15000"
-        Write-Host "  [OK] Gemini provider configured securely in process environment." -ForegroundColor Green
-    } else {
-        $env:AI_PROVIDER = "none"
-        Write-Host "  [INFO] Running backend with deterministic 4-layer heuristic safety engine." -ForegroundColor Gray
-    }
-
-    $env:ML_SERVICE_URL = "http://localhost:8000"
-    $env:ML_SERVICE_TIMEOUT_MS = "3000"
-
-    Write-Host "  Starting Spring Boot backend on http://127.0.0.1:8080..." -ForegroundColor Green
-    Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$BackendDir'; Write-Host 'Prahar Spring Boot Backend' -ForegroundColor Cyan; mvn spring-boot:run '-Dspring-boot.run.profiles=dev'"
+    Write-Host "  Starting Spring Boot backend (profile=$Profile) on http://127.0.0.1:8080..." -ForegroundColor Green
+    Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$BackendDir'; Write-Host 'Prahar Spring Boot Backend (Groq + Tavily)' -ForegroundColor Cyan; mvn spring-boot:run '-Dspring-boot.run.profiles=$Profile'"
     Start-Sleep -Seconds 3
 }
 
@@ -90,6 +114,6 @@ Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "  All services launched in separate terminal windows!     " -ForegroundColor Green
 Write-Host "  - ML Service:   http://127.0.0.1:8000/health             " -ForegroundColor White
-Write-Host "  - Backend API:  http://127.0.0.1:8080/api/scans/ml-status" -ForegroundColor White
+Write-Host "  - Backend API:  http://127.0.0.1:8080/api/chat/status    " -ForegroundColor White
 Write-Host "  - Frontend UI:  http://localhost:5173                    " -ForegroundColor White
 Write-Host "==========================================================" -ForegroundColor Cyan

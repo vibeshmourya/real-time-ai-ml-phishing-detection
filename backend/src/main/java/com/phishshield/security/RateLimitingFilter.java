@@ -28,16 +28,24 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     private final boolean enabled;
     private final int authLimitPerMin;
     private final int scanLimitPerMin;
+    private final int chatLimitPerMin;
 
     private final Map<String, WindowCounter> requestWindows = new ConcurrentHashMap<>();
 
+    @org.springframework.beans.factory.annotation.Autowired
     public RateLimitingFilter(
             @Value("${app.security.rate-limit.enabled:true}") boolean enabled,
             @Value("${app.security.rate-limit.auth-limit-per-min:15}") int authLimitPerMin,
-            @Value("${app.security.rate-limit.scan-limit-per-min:60}") int scanLimitPerMin) {
+            @Value("${app.security.rate-limit.scan-limit-per-min:60}") int scanLimitPerMin,
+            @Value("${app.security.rate-limit.chat-limit-per-min:30}") int chatLimitPerMin) {
         this.enabled = enabled;
         this.authLimitPerMin = authLimitPerMin;
         this.scanLimitPerMin = scanLimitPerMin;
+        this.chatLimitPerMin = chatLimitPerMin;
+    }
+
+    public RateLimitingFilter(boolean enabled, int authLimitPerMin, int scanLimitPerMin) {
+        this(enabled, authLimitPerMin, scanLimitPerMin, 30);
     }
 
     @Override
@@ -67,6 +75,16 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             if (isRateLimited(clientIp + ":SCAN", scanLimitPerMin)) {
                 log.warn("Rate limit exceeded for IP {} on scanning endpoints", clientIp);
                 respondRateLimited(response, "Scan rate limit exceeded. Please wait 60 seconds before submitting additional scans.");
+                return;
+            }
+        }
+
+        // 3. Throttle POST /api/chat and /api/chat/message against LLM/Tavily quota abuse
+        if (("/api/chat".equalsIgnoreCase(path) || "/api/chat/message".equalsIgnoreCase(path))
+                && "POST".equalsIgnoreCase(method)) {
+            if (isRateLimited(clientIp + ":CHAT", chatLimitPerMin)) {
+                log.warn("Rate limit exceeded for IP {} on Ask Prahar chat endpoint", clientIp);
+                respondRateLimited(response, "Chat rate limit exceeded. Please wait 60 seconds before sending more messages.");
                 return;
             }
         }

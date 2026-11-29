@@ -1,6 +1,7 @@
 package com.phishshield.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.phishshield.dto.ai.WebCitation;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -10,13 +11,19 @@ public class ChatResponse {
     private Long conversationId;
     private String reply;
     private boolean isLiveAi;
-    private String provider; // "openai", "gemini", or "prahar_nlp"
+    private String provider; // "groq", "groq_fallback", "groq_unconfigured", or "prahar_nlp"
     private String intent;
     private Double confidence;
     private boolean isFollowUp;
     private java.util.Map<String, Object> extractedEntities;
     private List<String> followUpSuggestions;
     private List<String> actionChecklist;
+    private Boolean webSearchUsed;
+    private Integer sourcesCount;
+    private List<WebCitation> citations;
+    private String searchNotice;
+    private Boolean fallbackUsed;
+    private String fallbackReason;
     private LocalDateTime timestamp = LocalDateTime.now();
 
     public ChatResponse() {}
@@ -58,6 +65,24 @@ public class ChatResponse {
 
     public List<String> getActionChecklist() { return actionChecklist; }
     public void setActionChecklist(List<String> actionChecklist) { this.actionChecklist = actionChecklist; }
+
+    public Boolean getWebSearchUsed() { return webSearchUsed; }
+    public void setWebSearchUsed(Boolean webSearchUsed) { this.webSearchUsed = webSearchUsed; }
+
+    public Integer getSourcesCount() { return sourcesCount; }
+    public void setSourcesCount(Integer sourcesCount) { this.sourcesCount = sourcesCount; }
+
+    public List<WebCitation> getCitations() { return citations; }
+    public void setCitations(List<WebCitation> citations) { this.citations = citations; }
+
+    public String getSearchNotice() { return searchNotice; }
+    public void setSearchNotice(String searchNotice) { this.searchNotice = searchNotice; }
+
+    public Boolean getFallbackUsed() { return fallbackUsed; }
+    public void setFallbackUsed(Boolean fallbackUsed) { this.fallbackUsed = fallbackUsed; }
+
+    public String getFallbackReason() { return fallbackReason; }
+    public void setFallbackReason(String fallbackReason) { this.fallbackReason = fallbackReason; }
 
     public LocalDateTime getTimestamp() { return timestamp; }
     public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }

@@ -226,16 +226,16 @@ class ChatServiceTest {
     }
 
     @Test
-    @DisplayName("Conversation 10: Auto-detection of Gemini when API key is provided without explicit provider")
+    @DisplayName("Conversation 10: Auto-detection of Groq when API key is provided without explicit provider (Gemini retired)")
     void testAutoDetectGeminiWhenKeyPresent() {
-        ReflectionTestUtils.setField(chatService, "aiApiKey", "AIzaSyFakeKeyForTestOnly12345");
+        ReflectionTestUtils.setField(chatService, "aiApiKey", "gsk_testFakeKeyForUnitTestOnly12345");
         ReflectionTestUtils.setField(chatService, "aiProvider", "none");
 
         Map<String, Object> status = chatService.getAiProviderStatus();
-        assertEquals("gemini", status.get("provider"));
+        assertEquals("groq", status.get("provider"));
         assertEquals(true, status.get("configured"));
         assertEquals("GEN_AI_PROVIDER", status.get("activeMode"));
-        assertEquals("gemini-1.5-flash", status.get("model"));
+        assertEquals("openai/gpt-oss-20b", status.get("model"));
     }
 
     @Test

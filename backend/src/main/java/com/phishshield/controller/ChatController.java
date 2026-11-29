@@ -47,7 +47,14 @@ public class ChatController {
             conversationId = created.getId();
         }
 
-        // Persist user turn if authenticated
+        // Load DB-backed conversation history for authenticated follow-ups if client omitted conversationHistory
+        if (userIdOpt.isPresent() && conversationId != null
+                && (request.getConversationHistory() == null || request.getConversationHistory().isEmpty())) {
+            request.setConversationHistory(
+                    chatHistoryService.getRecentConversationHistory(conversationId, userIdOpt.get(), 10));
+        }
+
+        // Persist user turn if authenticated (validates ownership before saving)
         if (userIdOpt.isPresent() && conversationId != null) {
             chatHistoryService.appendMessage(
                     conversationId,

@@ -84,7 +84,9 @@ public class NlpNormalizer {
         COMMON_MISSPELLINGS.put("mobile kho gaya", "stolen phone");
     }
 
-    private static final Pattern CLEAN_PUNCTUATION = Pattern.compile("[^a-zA-Z0-9\\s₹.,@\\-_/:]");
+    private static final Pattern CLEAN_PUNCTUATION = Pattern.compile("[^\\p{L}\\p{M}\\p{N}\\s₹.,@\\-_/:]");
+    private static final Pattern DEVANAGARI_PATTERN = Pattern.compile("[\\u0900-\\u097F]");
+    private static final Pattern KANNADA_PATTERN = Pattern.compile("[\\u0C80-\\u0CFF]");
 
     public static String normalize(String raw) {
         return normalizeText(raw);
@@ -97,7 +99,7 @@ public class NlpNormalizer {
         // Standardize currency symbols
         text = text.replace("rs.", "₹ ").replace("rs ", "₹ ").replace("inr ", "₹ ").replace("rupees", "₹");
 
-        // Clean extra strange punctuation but keep meaningful symbols
+        // Clean extra strange punctuation but keep meaningful symbols and Unicode scripts (Hindi/Kannada)
         text = CLEAN_PUNCTUATION.matcher(text).replaceAll(" ");
 
         // Replace known slang/spelling variations
@@ -110,11 +112,25 @@ public class NlpNormalizer {
     }
 
     public static String detectLanguageSignal(String text) {
-        if (text == null) return "en";
+        if (text == null || text.isBlank()) return "en";
+        if (KANNADA_PATTERN.matcher(text).find()) {
+            return "kn";
+        }
+        if (DEVANAGARI_PATTERN.matcher(text).find()) {
+            return "hi";
+        }
         String lower = text.toLowerCase();
-        if (lower.contains("kya") || lower.contains("kaise") || lower.contains("paise") || 
-            lower.contains("batao") || lower.contains("kare") || lower.contains("gaya") || lower.contains("chori")) {
-            return "hi-en"; // Hinglish signal
+        if (lower.contains("kya") || lower.contains("kaise") || lower.contains("paise") ||
+            lower.contains("batao") || lower.contains("kare") || lower.contains("gaya") ||
+            lower.contains("chori") || lower.contains("mera") || lower.contains("mere") ||
+            lower.contains("madad") || lower.contains("dhokha") || lower.contains("khata") ||
+            lower.contains("bachao") || lower.contains("in hindi") || lower.contains("hindi mein")) {
+            return "hi-en"; // Hindi / Hinglish
+        }
+        if (lower.contains("kannada") || lower.contains("hegide") || lower.contains("hege") ||
+            lower.contains("yenagide") || lower.contains("yenu") || lower.contains("sahaya") ||
+            lower.contains("madi") || lower.contains("mosam") || lower.contains("mosa")) {
+            return "kn-en"; // Kannada / Kanglish
         }
         return "en";
     }

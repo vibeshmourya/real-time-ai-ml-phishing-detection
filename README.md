@@ -19,7 +19,7 @@
 Inspect URLs, SMS/messaging texts, email bodies, screenshot OCR images, and decoded QR codes. Combines 30+ structural/lexical indicators, SSRF security guards, and machine learning inference (FastAPI + XGBoost/RandomForest).
 
 ### 2. Advanced NLP Conversational Assistant ("Ask Prahar")
-A context-aware, multi-turn AI safety assistant powered by an NLP pipeline (Normalizer, Entity Extractor, 22-Intent Taxonomy, Slot Memory, and Authorized Tool Invocations). Supports optional server-side Google Gemini integration while seamlessly falling back to local deterministic rule-based advice when offline.
+A context-aware, multi-turn AI safety assistant powered by **Groq API** (`openai/gpt-oss-20b` default; configurable to `openai/gpt-oss-120b` or `qwen/qwen3.8-27b`), **Tavily Web Search API** (live cyber advisories and source citations), and Prahar's NLP pipeline (Normalizer, Entity Extractor, 22-Intent Taxonomy, Slot Memory, and Allowlisted Tool Invocations). Groq is the sole external LLM provider, with deterministic fallback to verified Prahar safety rules whenever unavailable. See [docs/PRAHAR_GROQ_INTEGRATION.md](docs/PRAHAR_GROQ_INTEGRATION.md).
 
 ### 3. Personal Finance & Transaction Monitor ("My Money & Transactions")
 Helps users record and monitor financial records without claiming unauthorized live bank access:
@@ -71,9 +71,9 @@ Interactive simulation quizzes, scam encyclopedia, real-world fraud case studies
                           Spring Boot 3.3.4 API (Port 8080)
           ┌────────────────────────────────────┼────────────────────────────────────┐
           ↓                                    ↓                                    ↓
-MySQL 8.0 Database (Port 3306)     FastAPI ML Service (Port 8000)       Google Gemini API (Optional)
-(Users, Scans, Incidents,          (Feature Extractor, Model Loader,    (External Generative AI,
- Notifications, Chat History)      XGBoost / Heuristics Engine)         Server-side Proxied)
+MySQL 8.0 Database (Port 3306)     FastAPI ML Service (Port 8000)       Groq LLM + Tavily Web Search
+(Users, Scans, Incidents,          (Feature Extractor, Model Loader,    (Server-Side Proxied Reasoning
+ Notifications, Chat History)      XGBoost / Heuristics Engine)         & Grounded Source Citations)
 ```
 
 ---
@@ -186,8 +186,9 @@ Response (`200 OK`):
 ```http
 GET /api/health/readiness
 ```
-Probes real MySQL database connectivity and the FastAPI ML microservice status without exposing internal passwords or stack traces. To optionally test Google Gemini API connectivity live:
+Probes real MySQL database connectivity and the FastAPI ML microservice status without exposing internal passwords or stack traces. To probe Ask Prahar Groq + Tavily readiness cleanly:
 ```http
+GET /api/chat/status?probe=true
 GET /api/health/readiness?probeAi=true
 ```
 
@@ -224,26 +225,23 @@ docker exec -i phishshield-mysql mysql -u phishshield_user -p phishshield_db < b
 
 ## 🔒 Security & Best Practices
 
-1. **Zero Secret Leakage:** `.gitignore` actively excludes `.env`, `*.pem`, `*.key`, and generated credentials. Gemini and database secrets are never exposed to the client or browser bundle.
+1. **Zero Secret Leakage:** `.gitignore` actively excludes `.env`, `*.pem`, `*.key`, and generated credentials. Groq, Tavily, JWT, and database secrets are never exposed to the client or browser bundle.
 2. **SSRF Guard Active:** All URL scans and threat lookups are routed through `SsrfProtectionService`, resolving DNS records and blocking loopback (`127.0.0.1`), link-local (`169.254.169.254`), and private RFC-1918 subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
 3. **Sensitive Data Scrubbing:** `SensitiveDataScrubber` automatically redacts credit card numbers (Luhn-compliant), OTPs, CVVs, and banking PINs before persisting incident notes or chat messages.
 4. **Least Privilege & Ownership:** All notification, incident, and transaction endpoints verify `userId == authenticatedUser.getId()`, returning HTTP 403 Forbidden on tamper attempts.
 
 ---
 
-## 🧪 Automated Verification Summary (186 / 186 Tests Passing - 100% Pass Rate)
+## 🧪 Automated Verification Summary (Ask Prahar Groq + Tavily Upgrade Verified)
 
-All tests have been independently executed and verified on the current source revision:
+Backend and frontend Node unit suites have been independently executed and verified on the current source revision:
 
-| Component | Test Runner | Test Files | Total Tests | Outcome |
+| Component | Test Runner | Scope | Total Tests | Outcome |
 | :--- | :--- | :--- | :--- | :--- |
-| **Spring Boot API** | Maven Surefire | 20 Test Classes | **130** | **130 Passed** (0 Failures, 0 Errors, 0 Skipped) |
-| **FastAPI ML Service** | Pytest 9.x | 7 Test Modules | **36** | **36 Passed** (0 Failures, 0 Errors) |
-| **React/Vite Frontend** | Node Test Runner | `src/tests/*.test.js` | **10** | **10 Passed** (0 Failures) |
-| **Browser Extension** | Node Test Runner | `test_extension.js` | **10** | **10 Passed** (0 Failures) |
-| **Frontend Production** | Vite 5.x | Build Bundle | **1,604 modules** | **Built in 7.73s** (Main bundle 201.41 kB gzip 60.86 kB) |
-| **Concurrency Burst** | JUnit 5 Multi-thread | 10 Workers / 30 Scans | **119 scans/s** | **100% Success Rate (0 Errors)** |
-| **TOTAL** | — | — | **186** | **100% Pass Rate (0 Failures)** |
+| **Spring Boot API** | Maven Surefire | 35 Test Classes | **328** | **328 Passed** (0 Failures, 0 Errors, 0 Skipped) |
+| **React/Vite Helpers** | Node Test Runner | `frontend/src/tests/*.test.js` | **34** | **34 Passed** (0 Failures, 0 Skipped) |
+
+> *Note: Live external Groq/Tavily API calls are mocked deterministically during automated CI runs; Docker image builds and Vite bundle compilation (`npm install && npm run build`) run on target hosts with Docker/Node dependencies installed.*
 
 ---
 

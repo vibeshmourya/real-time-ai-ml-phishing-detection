@@ -1,10 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Bot, Send, User, Trash2, ShieldCheck, AlertTriangle, PhoneCall, 
-  ExternalLink, Check, Copy, Sparkles, RefreshCw, ChevronRight, HelpCircle,
-  WifiOff, AlertCircle, CheckCircle2
+  Bot, Send, User, Trash2, AlertTriangle,
+  Check, Copy, RefreshCw, AlertCircle, CheckCircle2
 } from 'lucide-react';
 import { chatApi, ChatServiceError } from '../api/chatApi';
+import {
+  ProviderStatusBadge,
+  MessageStatusBadges,
+  CitationSourcesPanel,
+  renderFormattedMarkdown
+} from '../components/ChatMessageWidgets';
+import { mapChatResponseToMessage } from '../utils/chatFormatters';
 
 const DEFAULT_SUGGESTIONS = [
   '₹5,000 was debited from my account',
@@ -36,6 +42,14 @@ export default function ChatAssistantPage({ setActiveTab }) {
   const [isTyping, setIsTyping] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [serviceStatus, setServiceStatus] = useState(null);
+  const [conversationId, setConversationId] = useState(() => {
+    try {
+      const savedId = sessionStorage.getItem('prahar_chat_full_conv_id');
+      return savedId ? Number(savedId) : null;
+    } catch {
+      return null;
+    }
+  });
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -82,24 +96,20 @@ export default function ChatAssistantPage({ setActiveTab }) {
       message: text.trim(),
       conversationHistory: historyTurns,
     };
+    if (conversationId) {
+      payload.conversationId = conversationId;
+    }
 
     try {
       const res = await chatApi.sendMessage(payload);
+      if (res.conversationId) {
+        setConversationId(res.conversationId);
+        try {
+          sessionStorage.setItem('prahar_chat_full_conv_id', String(res.conversationId));
+        } catch { /* ignore storage quota */ }
+      }
 
-      const botMsg = {
-        id: 'b_' + Date.now(),
-        role: 'assistant',
-        content: res.reply || 'Here is the verified guidance for your safety.',
-        intent: res.intent,
-        confidence: res.confidence,
-        isLiveAi: res.isLiveAi,
-        provider: res.provider,
-        isOfflineFallback: false,
-        actionChecklist: res.actionChecklist || [],
-        followUps: res.followUpSuggestions || [],
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-
+      const botMsg = mapChatResponseToMessage(res, 'b');
       setMessages(prev => [...prev, botMsg]);
     } catch (err) {
       const errorMsg = {
@@ -120,23 +130,14 @@ export default function ChatAssistantPage({ setActiveTab }) {
 
   const handleLoadOfflineGuidance = (payload, errMessage) => {
     const offlineRes = chatApi.getOfflineEmergencyGuidance(payload, { message: errMessage });
-    const botMsg = {
-      id: 'bot_offline_' + Date.now(),
-      role: 'assistant',
-      content: offlineRes.reply,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      isLiveAi: false,
-      isOfflineFallback: true,
-      provider: 'prahar_offline_cached',
-      intent: offlineRes.intent,
-      actionChecklist: offlineRes.actionChecklist || [],
-      followUps: offlineRes.followUpSuggestions || []
-    };
+    const botMsg = mapChatResponseToMessage(offlineRes, 'bot_offline');
     setMessages(prev => [...prev, botMsg]);
   };
 
   const handleClear = () => {
     sessionStorage.removeItem('prahar_chat_messages_full');
+    sessionStorage.removeItem('prahar_chat_full_conv_id');
+    setConversationId(null);
     setMessages([WELCOME_CARD]);
   };
 
@@ -152,29 +153,12 @@ export default function ChatAssistantPage({ setActiveTab }) {
       {/* Header */}
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
               <Bot className="w-7 h-7 text-blue-700 dark:text-blue-500" />
               <span>Ask Prahar Assistant</span>
             </h1>
-
-            {/* Provider Status Pill */}
-            {serviceStatus && !serviceStatus.isOnline ? (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-800 font-semibold flex items-center gap-1">
-                <WifiOff className="w-3 h-3" /> Offline Mode
-              </span>
-            ) : serviceStatus?.configured && serviceStatus?.provider !== 'none' ? (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-800 font-semibold">
-                AI: {serviceStatus.provider}
-              </span>
-            ) : (
-              <span 
-                className="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800 font-semibold"
-                title="Operating in Prahar Rule Guidance Mode"
-              >
-                Rule Safety Engine
-              </span>
-            )}
+            <ProviderStatusBadge serviceStatus={serviceStatus} />
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Contextual conversational guidance for threats, fraud containment, and financial queries.
@@ -246,12 +230,12 @@ export default function ChatAssistantPage({ setActiveTab }) {
                 <div className={`max-w-[85%] space-y-2 ${
                   isBot ? 'text-slate-800 dark:text-slate-100' : 'text-white'
                 }`}>
-                  <div className={`p-4 rounded-2xl text-xs sm:text-sm leading-relaxed whitespace-pre-wrap ${
+                  <div className={`p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
                     isBot 
                       ? m.isOfflineFallback
                         ? 'bg-amber-50/80 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-slate-800 dark:text-slate-100 shadow-2xs'
                         : 'bg-white dark:bg-dark-850 border border-slate-200 dark:border-slate-800 shadow-2xs' 
-                      : 'bg-blue-700 font-medium'
+                      : 'bg-blue-700 font-medium whitespace-pre-wrap'
                   }`}>
                     {/* Offline Banner pill if cached fallback */}
                     {m.isOfflineFallback && (
@@ -261,7 +245,13 @@ export default function ChatAssistantPage({ setActiveTab }) {
                       </div>
                     )}
 
-                    {m.content}
+                    <MessageStatusBadges msg={m} />
+
+                    <div className={isBot ? 'space-y-0.5 break-words' : 'break-words'}>
+                      {isBot ? renderFormattedMarkdown(m.content) : m.content}
+                    </div>
+
+                    {isBot && <CitationSourcesPanel citations={m.citations} />}
 
                     {/* Action Checklist Badge */}
                     {m.actionChecklist && m.actionChecklist.length > 0 && !m.isLiveAi && (

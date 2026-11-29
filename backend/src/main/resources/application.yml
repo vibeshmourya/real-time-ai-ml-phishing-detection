@@ -43,6 +43,7 @@ app:
       enabled: ${RATE_LIMIT_ENABLED:true}
       auth-limit-per-min: ${RATE_LIMIT_AUTH_PER_MIN:15}
       scan-limit-per-min: ${RATE_LIMIT_SCAN_PER_MIN:60}
+      chat-limit-per-min: ${RATE_LIMIT_CHAT_PER_MIN:30}
   threat-intel:
     enabled: ${THREAT_INTEL_ENABLED:false}
     provider: ${THREAT_INTEL_PROVIDER:google}
@@ -56,19 +57,31 @@ app:
   ssrf:
     enabled: ${SSRF_PROTECTION_ENABLED:true}
     allow-private-ips: ${SSRF_ALLOW_PRIVATE_IPS:false}
+  groq:
+    enabled: ${GROQ_ENABLED:true}
+    api-key: ${GROQ_API_KEY:${AI_API_KEY:}}
+    model: ${GROQ_MODEL:${AI_MODEL:openai/gpt-oss-20b}}
+    base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1}
+    timeout-seconds: ${GROQ_TIMEOUT_SECONDS:30}
+    max-tokens: ${GROQ_MAX_TOKENS:1024}
+    temperature: ${GROQ_TEMPERATURE:0.3}
+    max-retries: ${GROQ_MAX_RETRIES:0}
   ai:
-    provider: ${AI_PROVIDER:${GROQ_PROVIDER:groq}}
-    api-key: ${GROQ_API_KEY:${AI_API_KEY:${GEMINI_API_KEY:${GOOGLE_API_KEY:}}}}
+    provider: ${AI_PROVIDER:groq}
+    api-key: ${GROQ_API_KEY:${AI_API_KEY:}}
     api-url: ${GROQ_API_URL:${AI_API_URL:}}
-    model: ${GROQ_MODEL:${AI_MODEL:${GEMINI_MODEL:openai/gpt-oss-120b}}}
-    timeout-ms: ${AI_TIMEOUT_MS:${GROQ_TIMEOUT_MS:15000}}
+    model: ${GROQ_MODEL:${AI_MODEL:openai/gpt-oss-20b}}
+    timeout-ms: ${AI_TIMEOUT_MS:${GROQ_TIMEOUT_MS:30000}}
     fallback-enabled: ${AI_FALLBACK_ENABLED:true}
     enabled: ${GROQ_ENABLED:true}
   tavily:
-    api-key: ${PRAHAR_API_KEY:${TAVILY_API_KEY:}}
+    api-key: ${TAVILY_API_KEY:${PRAHAR_API_KEY:}}
     api-url: ${TAVILY_API_URL:https://api.tavily.com/search}
     enabled: ${TAVILY_ENABLED:true}
-    timeout-ms: ${TAVILY_TIMEOUT_MS:6000}
+    max-results: ${TAVILY_MAX_RESULTS:5}
+    search-depth: ${TAVILY_SEARCH_DEPTH:basic}
+    timeout-seconds: ${TAVILY_TIMEOUT_SECONDS:15}
+    timeout-ms: ${TAVILY_TIMEOUT_MS:15000}
   upload:
     max-file-size-bytes: ${UPLOAD_MAX_FILE_SIZE_BYTES:10485760} # 10 MB limit
     max-width: ${UPLOAD_MAX_WIDTH:4096}

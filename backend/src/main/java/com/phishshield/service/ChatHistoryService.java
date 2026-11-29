@@ -3,6 +3,7 @@ package com.phishshield.service;
 import com.phishshield.domain.ChatConversation;
 import com.phishshield.domain.ChatMessage;
 import com.phishshield.domain.User;
+import com.phishshield.dto.request.ChatMessageDto;
 import com.phishshield.dto.response.ChatConversationDto;
 import com.phishshield.dto.response.ChatMessageItemDto;
 import com.phishshield.exception.BadRequestException;
@@ -163,5 +164,30 @@ public class ChatHistoryService {
 
         conversationRepository.delete(conv);
         log.info("Deleted chat conversation {} for user {}", conversationId, userId);
+    }
+
+    /**
+     * Retrieves the latest N persisted turns for an authenticated user's conversation,
+     * ordered chronologically, enforcing strict conversation ownership.
+     */
+    @Transactional(readOnly = true)
+    public List<ChatMessageDto> getRecentConversationHistory(Long conversationId, Long userId, int limit) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BadRequestException("User not found for id: " + userId));
+
+        ChatConversation conv = conversationRepository.findByIdAndUser(conversationId, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Conversation not found or access denied for id: " + conversationId));
+
+        List<ChatMessage> recentDesc = messageRepository.findTop10ByConversationOrderByCreatedAtDescIdDesc(conv);
+        if (recentDesc.isEmpty() || limit <= 0) {
+            return java.util.Collections.emptyList();
+        }
+        int cap = Math.min(limit, recentDesc.size());
+        List<ChatMessageDto> chronological = new java.util.ArrayList<>(cap);
+        for (int i = cap - 1; i >= 0; i--) {
+            ChatMessage m = recentDesc.get(i);
+            chronological.add(new ChatMessageDto(m.getRole(), m.getContent()));
+        }
+        return chronological;
     }
 }

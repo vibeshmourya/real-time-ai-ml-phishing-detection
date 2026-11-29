@@ -33,7 +33,7 @@ export const chatApi = {
     const startTime = Date.now();
     try {
       const response = await client.post('/chat', payload, {
-        timeout: 10000
+        timeout: 35000
       });
 
       if (response?.data?.data && typeof response.data.data.reply === 'string') {
@@ -41,7 +41,10 @@ export const chatApi = {
           console.debug('[Prahar Chat] Backend responded in', Date.now() - startTime, 'ms', {
             intent: response.data.data.intent,
             provider: response.data.data.provider,
-            isLiveAi: response.data.data.isLiveAi
+            isLiveAi: response.data.data.isLiveAi,
+            webSearchUsed: response.data.data.webSearchUsed,
+            sourcesCount: response.data.data.sourcesCount,
+            fallbackUsed: response.data.data.fallbackUsed
           });
         }
         return {
@@ -83,7 +86,10 @@ export const chatApi = {
 
       if (err.code === 'ECONNABORTED' || err.message?.toLowerCase().includes('timeout')) {
         errorType = 'TIMEOUT';
-        userFriendlyMessage = 'The request to Prahar Assistant timed out (10s). The server or AI provider may be overloaded.';
+        userFriendlyMessage = 'The request to Prahar Assistant timed out. The server or AI provider may be busy.';
+      } else if (statusCode === 429) {
+        errorType = 'RATE_LIMITED';
+        userFriendlyMessage = 'Too many chat requests were sent. Please wait 60 seconds before sending another message.';
       } else if (statusCode === 401 || statusCode === 403) {
         errorType = 'AUTH_ERROR';
         userFriendlyMessage = 'Authorization check failed for this chat session.';
@@ -243,6 +249,10 @@ function buildOfflineResponse(reply, intent, followUps, actionChecklist, failure
     isLiveAi: false,
     provider: 'prahar_offline_cached',
     isOfflineFallback: true,
+    fallbackUsed: true,
+    webSearchUsed: false,
+    sourcesCount: 0,
+    citations: [],
     offlineNotice: `Offline Emergency Mode: The live Prahar service was unreachable (${failureInfo?.message || 'Network error'}). Showing pre-computed safety guidance.`,
     followUpSuggestions: followUps,
     actionChecklist

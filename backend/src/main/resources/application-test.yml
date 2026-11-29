@@ -17,6 +17,13 @@ app:
   ssrf:
     enabled: true
     allow-private-ips: false
+  groq:
+    enabled: true
+    api-key: ""
+    model: openai/gpt-oss-20b
+  tavily:
+    enabled: true
+    api-key: ""
 
 logging:
   level:

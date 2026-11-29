@@ -247,3 +247,59 @@ Interactive Swagger documentation is available at:
 ### 6.2 Admin Global Threat Analytics
 - **Endpoint**: `GET /api/dashboard/admin`
 - **Access**: `ROLE_ADMIN` or `ROLE_SECURITY_ANALYST`
+
+---
+
+## 7. Ask Prahar Conversational AI Assistant
+
+### 7.1 Send Chat Message
+- **Endpoint**: `POST /api/chat` (Alias: `POST /api/chat/message`)
+- **Access**: Public (Authenticated requests automatically persist turns and enforce conversation/scan ownership)
+- **Rate Limit**: Default `30` requests/min (`20`/min in `prod`) per IP (`HTTP 429` + `Retry-After: 60`)
+- **Request Body**:
+```json
+{
+  "conversationId": 12,
+  "message": "What are the latest RBI cyber security warnings?",
+  "scanId": null,
+  "conversationHistory": []
+}
+```
+- **Response** `200 OK`:
+```json
+{
+  "success": true,
+  "message": "Response generated successfully",
+  "data": {
+    "conversationId": 12,
+    "reply": "Based on recent RBI advisories...",
+    "liveAi": true,
+    "provider": "groq",
+    "intent": "GENERAL_CYBER_SAFETY",
+    "confidence": 0.96,
+    "webSearchUsed": true,
+    "sourcesCount": 1,
+    "citations": [
+      {
+        "title": "RBI Cyber Security Guidelines",
+        "domain": "rbi.org.in",
+        "url": "https://www.rbi.org.in/...",
+        "summary": "Verified advisory snippet..."
+      }
+    ],
+    "fallbackUsed": false,
+    "followUpSuggestions": [],
+    "actionChecklist": []
+  }
+}
+```
+
+### 7.2 AI Provider & Web Search Status
+- **Endpoint**: `GET /api/chat/status?probe=false`
+- **Access**: Public (returns masked non-secret diagnostics for Groq, Tavily, cache telemetry, and `overallHealth`)
+
+### 7.3 Persistent Conversation History
+- **List Conversations**: `GET /api/chat/conversations?page=0&size=15` (Authenticated)
+- **Create Conversation**: `POST /api/chat/conversations` (Authenticated)
+- **Get Conversation Messages**: `GET /api/chat/conversations/{id}?page=0&size=30` (Owner only)
+- **Delete Conversation**: `DELETE /api/chat/conversations/{id}` (Owner only)

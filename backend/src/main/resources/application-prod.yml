@@ -58,6 +58,7 @@ app:
       enabled: true
       auth-limit-per-min: ${RATE_LIMIT_AUTH_PER_MIN:10}
       scan-limit-per-min: ${RATE_LIMIT_SCAN_PER_MIN:60}
+      chat-limit-per-min: ${RATE_LIMIT_CHAT_PER_MIN:20}
   ssrf:
     enabled: true
     allow-private-ips: false # Strictly block RFC-1918 in production

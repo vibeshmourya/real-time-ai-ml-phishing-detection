@@ -65,7 +65,7 @@ public class PraharChatbotScenariosTest {
                 "none",
                 "",
                 "",
-                "gemini-1.5-flash",
+                "llama-3.3-70b-versatile",
                 5000
         );
         urlScanRepository.deleteAll();
@@ -182,22 +182,22 @@ public class PraharChatbotScenariosTest {
     }
 
     @Test
-    @DisplayName("Scenario F: Unavailable Gemini Fallback - Graceful degradation with verified rule engine")
+    @DisplayName("Scenario F: Unavailable Groq Fallback - Graceful degradation with verified rule engine")
     void testScenarioF_UnavailableGeminiFallback() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         RestClient mockClient = builder.build();
 
-        String endpoint = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+        String endpoint = "https://api.groq.com/openai/v1/chat/completions";
         ChatService service = new ChatService(
                 urlScanRepository,
                 userRepository,
                 transactionService,
                 fraudIncidentService,
-                "gemini",
-                "mock-secret-key-12345",
+                "groq",
+                "gsk_mock_secret_key_12345",
                 endpoint,
-                "gemini-1.5-flash",
+                "llama-3.3-70b-versatile",
                 5000
         );
         service.setCustomRestClient(mockClient);
@@ -215,9 +215,9 @@ public class PraharChatbotScenariosTest {
         server.verify();
         assertNotNull(response);
         assertFalse(response.isLiveAi());
-        assertEquals("gemini_fallback", response.getProvider());
+        assertEquals("groq_fallback", response.getProvider());
         // Service notice present and safe rules answer provided
-        assertTrue(response.getReply().contains("External AI provider (gemini) unavailable"));
+        assertTrue(response.getReply().contains("External AI provider (groq) unavailable"));
         assertTrue(response.getReply().toLowerCase().contains("phishing"));
     }
 
@@ -538,10 +538,10 @@ public class PraharChatbotScenariosTest {
                 userRepository,
                 transactionService,
                 fraudIncidentService,
-                "gemini",
+                "groq",
                 "", // missing key
                 "",
-                "gemini-1.5-flash",
+                "llama-3.3-70b-versatile",
                 5000
         );
 
@@ -552,7 +552,7 @@ public class PraharChatbotScenariosTest {
 
         assertNotNull(response);
         assertFalse(response.isLiveAi());
-        assertEquals("gemini_unconfigured", response.getProvider());
+        assertEquals("groq_unconfigured", response.getProvider());
         assertTrue(response.getReply().contains("Operating with verified Prahar rule guidance"));
     }
 
@@ -563,23 +563,23 @@ public class PraharChatbotScenariosTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         RestClient mockClient = builder.build();
 
-        String endpoint = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+        String endpoint = "https://api.groq.com/openai/v1/chat/completions";
         ChatService service = new ChatService(
                 urlScanRepository,
                 userRepository,
                 transactionService,
                 fraudIncidentService,
-                "gemini",
-                "valid-test-key",
+                "groq",
+                "gsk_valid_test_key",
                 endpoint,
-                "gemini-1.5-flash",
+                "llama-3.3-70b-versatile",
                 5000
         );
         service.setCustomRestClient(mockClient);
 
         server.expect(requestTo(endpoint))
                 .andExpect(method(HttpMethod.POST))
-                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).body("{\"error\":\"Resource has been exhausted (e.g. check quota).\"}"));
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).body("{\"error\":\"Rate limit exceeded.\"}"));
 
         ChatRequest request = new ChatRequest();
         request.setMessage("What is phishing?");
@@ -589,8 +589,8 @@ public class PraharChatbotScenariosTest {
         server.verify();
         assertNotNull(response);
         assertFalse(response.isLiveAi());
-        assertEquals("gemini_fallback", response.getProvider());
-        assertTrue(response.getReply().contains("External AI provider (gemini) unavailable"));
+        assertEquals("groq_fallback", response.getProvider());
+        assertTrue(response.getReply().contains("External AI provider (groq) unavailable"));
         assertTrue(response.getReply().toLowerCase().contains("phishing"));
     }
 
@@ -601,16 +601,16 @@ public class PraharChatbotScenariosTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         RestClient mockClient = builder.build();
 
-        String endpoint = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+        String endpoint = "https://api.groq.com/openai/v1/chat/completions";
         ChatService service = new ChatService(
                 urlScanRepository,
                 userRepository,
                 transactionService,
                 fraudIncidentService,
-                "gemini",
-                "valid-test-key",
+                "groq",
+                "gsk_valid_test_key",
                 endpoint,
-                "gemini-1.5-flash",
+                "llama-3.3-70b-versatile",
                 5000
         );
         service.setCustomRestClient(mockClient);
@@ -633,7 +633,7 @@ public class PraharChatbotScenariosTest {
         server.verify();
         assertNotNull(response);
         assertTrue(response.isLiveAi());
-        assertEquals("gemini", response.getProvider());
+        assertEquals("groq", response.getProvider());
         assertEquals("Phishing is an impersonation attack designed to deceive users into disclosing sensitive credentials.", response.getReply());
     }
 }
