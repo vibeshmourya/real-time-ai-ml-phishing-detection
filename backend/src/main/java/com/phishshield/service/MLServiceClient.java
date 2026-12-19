@@ -6,6 +6,7 @@ import com.phishshield.dto.response.MLPredictionResult;
 import com.phishshield.dto.response.MLServiceHealthDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.*;
@@ -26,14 +27,25 @@ public class MLServiceClient {
     private RestTemplate restTemplate;
     private final String mlServiceUrl;
     private final long timeoutMs;
+    private final String mlServiceApiKey;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public MLServiceClient(
             RestTemplateBuilder restTemplateBuilder,
+            String mlServiceUrl,
+            long timeoutMs) {
+        this(restTemplateBuilder, mlServiceUrl, timeoutMs, "");
+    }
+
+    @Autowired
+    public MLServiceClient(
+            RestTemplateBuilder restTemplateBuilder,
             @Value("${app.ml-service.url:http://localhost:8000}") String mlServiceUrl,
-            @Value("${app.ml-service.timeout-ms:3000}") long timeoutMs) {
+            @Value("${app.ml-service.timeout-ms:3000}") long timeoutMs,
+            @Value("${app.ml-service.api-key:}") String mlServiceApiKey) {
         this.mlServiceUrl = mlServiceUrl != null ? mlServiceUrl.replaceAll("/+$", "") : "http://localhost:8000";
         this.timeoutMs = timeoutMs;
+        this.mlServiceApiKey = mlServiceApiKey != null ? mlServiceApiKey.trim() : "";
         this.restTemplate = restTemplateBuilder
                 .setConnectTimeout(Duration.ofMillis(timeoutMs))
                 .setReadTimeout(Duration.ofMillis(timeoutMs))
@@ -106,6 +118,9 @@ public class MLServiceClient {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
+            if (!mlServiceApiKey.isEmpty()) {
+                headers.set("X-ML-API-Key", mlServiceApiKey);
+            }
 
             Map<String, String> requestPayload = Collections.singletonMap("url", sanitizedUrl);
             HttpEntity<Map<String, String>> request = new HttpEntity<>(requestPayload, headers);
@@ -212,7 +227,12 @@ public class MLServiceClient {
     public Map<String, Object> getModelEvaluations() {
         try {
             String endpoint = mlServiceUrl + "/model/evaluations";
-            ResponseEntity<Map> response = restTemplate.getForEntity(endpoint, Map.class);
+            HttpHeaders headers = new HttpHeaders();
+            if (!mlServiceApiKey.isEmpty()) {
+                headers.set("X-ML-API-Key", mlServiceApiKey);
+            }
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+            ResponseEntity<Map> response = restTemplate.exchange(endpoint, HttpMethod.GET, entity, Map.class);
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 return (Map<String, Object>) response.getBody();
             }

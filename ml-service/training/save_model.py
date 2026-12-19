@@ -35,6 +35,8 @@ def save_trained_model(
         "version": version,
         "training_timestamp": datetime.now(timezone.utc).isoformat(),
         "selection_metric": selection_metric,
+        "validation_status": "UNVERIFIED_ON_INDEPENDENT_CORPUS",
+        "dataset_limitations": "Metrics depend on dataset provenance and holdout independence; verify on large real-world phishing/benign corpora before relying on standalone ML scores.",
         "metrics": metrics,
         "features": feature_names,
         "feature_count": len(feature_names)

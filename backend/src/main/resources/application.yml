@@ -3,6 +3,10 @@ spring:
     name: phishshield-backend
   profiles:
     active: dev
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  flyway:
+    enabled: false
   jpa:
     open-in-view: false
     properties:
@@ -19,9 +23,11 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  shutdown: graceful
   error:
-    include-message: always
-    include-binding-errors: always
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
 
 logging:
   pattern:
@@ -33,7 +39,7 @@ logging:
 # Security & Application Configuration
 app:
   jwt:
-    secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+    secret: ${JWT_SECRET:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 hours
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:8080,chrome-extension://*}
@@ -54,6 +60,7 @@ app:
   ml-service:
     url: ${ML_SERVICE_URL:http://localhost:8000}
     timeout-ms: ${ML_SERVICE_TIMEOUT_MS:3000}
+    api-key: ${ML_SERVICE_API_KEY:}
   ssrf:
     enabled: ${SSRF_PROTECTION_ENABLED:true}
     allow-private-ips: ${SSRF_ALLOW_PRIVATE_IPS:false}

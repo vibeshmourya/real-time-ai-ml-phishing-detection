@@ -23,7 +23,9 @@ async def lifespan(app: FastAPI):
     Lifespan context manager: executes model initialization on startup
     and clean shutdown hooks.
     """
-    logger.info("Initializing PhishShield Machine Learning Microservice...")
+    logger.info("Initializing PhishShield Machine Learning Microservice (env=%s)...", settings.APP_ENV)
+    if settings.APP_ENV.lower() == "production" and not settings.ML_SERVICE_API_KEY.strip():
+        logger.error("SECURITY ALERT: ML_SERVICE_API_KEY is not configured in production mode! Protected endpoints will fail closed.")
     container = get_model_container()
     loaded = container.load_model()
     if loaded:
@@ -39,24 +41,31 @@ app = FastAPI(
     title="PhishShield ML Detection Service",
     description="Real-time machine learning inference & heuristic explainability microservice for phishing detection.",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url=None if settings.APP_ENV.lower() == "production" else "/docs",
+    redoc_url=None if settings.APP_ENV.lower() == "production" else "/redoc",
+    openapi_url=None if settings.APP_ENV.lower() == "production" else "/openapi.json",
 )
 
-# CORS Configuration
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Strict CORS Configuration (No wildcard '*' in production)
+allowed_origins = [
+    origin.strip() for origin in settings.ALLOWED_ORIGINS.split(",")
+    if origin.strip() and origin.strip() != "*"
+]
+if allowed_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "X-ML-API-Key"],
+    )
 
 # Exception Handlers for Clean Standardized Error Responses
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     errors = exc.errors()
     msg = errors[0].get("msg", "Invalid request parameters.") if errors else "Validation failed."
-    # Clean standard error message
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={
@@ -104,4 +113,4 @@ app.include_router(router)
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("app.main:app", host=settings.APP_HOST, port=settings.APP_PORT, reload=True)
+    uvicorn.run("app.main:app", host=settings.APP_HOST, port=settings.APP_PORT, reload=False)

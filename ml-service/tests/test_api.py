@@ -90,3 +90,46 @@ def test_ocr_endpoint_with_text_hint():
     assert data["success"] is True
     assert "extracted_urls" in data
     assert len(data["extracted_urls"]) > 0
+
+
+def test_ready_endpoint():
+    response = client.get("/ready")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "UP"
+    assert data["model_loaded"] is True
+
+
+def test_predict_requires_api_key_when_configured(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "ML_SERVICE_API_KEY", "test-secret-ml-key-123")
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+
+    unauth = client.post("/predict", json={"url": "https://example.com"})
+    assert unauth.status_code == 401
+    assert unauth.json()["error"]["code"] == "UNAUTHORIZED"
+
+    wrong = client.post(
+        "/predict",
+        json={"url": "https://example.com"},
+        headers={"X-ML-API-Key": "wrong-key"}
+    )
+    assert wrong.status_code == 401
+
+    ok = client.post(
+        "/predict",
+        json={"url": "https://example.com"},
+        headers={"X-ML-API-Key": "test-secret-ml-key-123"}
+    )
+    assert ok.status_code == 200
+
+
+def test_predict_fails_closed_in_production_without_api_key(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "ML_SERVICE_API_KEY", "")
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+
+    resp = client.post("/predict", json={"url": "https://example.com"})
+    assert resp.status_code == 503
+    assert resp.json()["error"]["code"] == "ML_AUTH_NOT_CONFIGURED"
+

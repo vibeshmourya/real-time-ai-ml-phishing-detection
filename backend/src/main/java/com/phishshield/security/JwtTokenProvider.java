@@ -6,14 +6,16 @@ import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SecurityException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
-import java.security.Key;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.stream.Collectors;
 
@@ -21,17 +23,38 @@ import java.util.stream.Collectors;
 public class JwtTokenProvider {
 
     private static final Logger log = LoggerFactory.getLogger(JwtTokenProvider.class);
+    private static final String KNOWN_DEV_PLACEHOLDER = "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970";
 
     private final String jwtSecret;
     private final long jwtExpirationMs;
     private final SecretKey key;
 
+    public JwtTokenProvider(String jwtSecret, long jwtExpirationMs) {
+        this(jwtSecret, jwtExpirationMs, null);
+    }
+
+    @Autowired
     public JwtTokenProvider(
-            @Value("${app.jwt.secret:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}") String jwtSecret,
-            @Value("${app.jwt.expiration-ms:86400000}") long jwtExpirationMs) {
-        this.jwtSecret = jwtSecret;
+            @Value("${app.jwt.secret:}") String jwtSecret,
+            @Value("${app.jwt.expiration-ms:86400000}") long jwtExpirationMs,
+            Environment environment) {
+        boolean isProd = environment != null && Arrays.asList(environment.getActiveProfiles()).contains("prod");
+        String effectiveSecret = jwtSecret != null ? jwtSecret.trim() : "";
+
+        if (isProd) {
+            if (effectiveSecret.isEmpty() || effectiveSecret.length() < 32 || KNOWN_DEV_PLACEHOLDER.equals(effectiveSecret)) {
+                throw new IllegalStateException(
+                        "FATAL: Production JWT_SECRET must be explicitly configured with at least 32 characters and must not use the development placeholder.");
+            }
+        } else if (effectiveSecret.isEmpty()) {
+            // Ephemeral dev fallback when neither JWT_SECRET nor application-dev.yml sets one
+            effectiveSecret = KNOWN_DEV_PLACEHOLDER;
+            log.warn("JWT_SECRET not set in non-prod profile; using development fallback key.");
+        }
+
+        this.jwtSecret = effectiveSecret;
         this.jwtExpirationMs = jwtExpirationMs;
-        this.key = getSigningKey(jwtSecret);
+        this.key = getSigningKey(effectiveSecret);
     }
 
     private SecretKey getSigningKey(String secret) {

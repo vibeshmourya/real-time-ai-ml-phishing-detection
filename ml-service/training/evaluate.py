@@ -49,6 +49,11 @@ def evaluate_model(
         roc_auc = 0.5
         
     cm = confusion_matrix(y_test, y_pred).tolist()
+    tn = cm[0][0] if len(cm) > 0 else 0
+    fp = cm[0][1] if len(cm) > 0 and len(cm[0]) > 1 else 0
+    fn = cm[1][0] if len(cm) > 1 else 0
+    tp = cm[1][1] if len(cm) > 1 and len(cm[1]) > 1 else 0
+    fpr = float(fp / (fp + tn)) if (fp + tn) > 0 else 0.0
     report = classification_report(y_test, y_pred, output_dict=True, zero_division=0)
     
     # Feature importances (for tree-based models or linear models)
@@ -76,13 +81,14 @@ def evaluate_model(
             "precision": round(prec, 4),
             "recall": round(rec, 4),
             "f1": round(f1, 4),
-            "roc_auc": round(roc_auc, 4)
+            "roc_auc": round(roc_auc, 4),
+            "false_positive_rate": round(fpr, 4)
         },
         "confusion_matrix": {
-            "true_negative": cm[0][0] if len(cm) > 0 else 0,
-            "false_positive": cm[0][1] if len(cm) > 0 and len(cm[0]) > 1 else 0,
-            "false_negative": cm[1][0] if len(cm) > 1 else 0,
-            "true_positive": cm[1][1] if len(cm) > 1 and len(cm[1]) > 1 else 0
+            "true_negative": tn,
+            "false_positive": fp,
+            "false_negative": fn,
+            "true_positive": tp
         },
         "top_features": top_features,
         "classification_report": report

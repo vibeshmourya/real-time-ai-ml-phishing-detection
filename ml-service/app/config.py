@@ -8,7 +8,16 @@ class Settings(BaseSettings):
 
     APP_ENV: str = "development"
     APP_HOST: str = "0.0.0.0"
-    APP_PORT: int = 8001
+    APP_PORT: int = 8000
+
+    # Service-to-service shared secret authentication (required in production)
+    ML_SERVICE_API_KEY: str = ""
+
+    # Explicit CORS origins (comma-separated). Empty by default for private service-to-service calls.
+    ALLOWED_ORIGINS: str = ""
+
+    # Upload limits (10 MB)
+    MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
     
     # Model Artifacts
     MODEL_PATH: str = str(BASE_DIR / "models" / "best_model.joblib")

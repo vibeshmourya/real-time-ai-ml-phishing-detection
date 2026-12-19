@@ -19,6 +19,8 @@ frontend/.env
 *.pfx
 *.jks
 *.keystore
+certs/
+certbot/
 
 # IDE and Editor Files
 .idea/

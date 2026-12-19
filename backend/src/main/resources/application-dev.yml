@@ -8,11 +8,18 @@ spring:
     console:
       enabled: true
       path: /h2-console
+  flyway:
+    enabled: false
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
       ddl-auto: create-drop
     show-sql: false
+
+app:
+  jwt:
+    # Development-only fallback secret; NEVER used in prod profile
+    secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
 
 logging:
   level:

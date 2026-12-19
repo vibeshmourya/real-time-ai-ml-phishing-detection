@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "training_timestamp": "2026-09-02T14:33:36.334642+00:00",
   "selection_metric": "f1",
+  "validation_status": "UNVERIFIED_ON_INDEPENDENT_CORPUS",
+  "dataset_limitations": "Trained and evaluated on a small 175-URL sample (35 holdout rows) in ml-service/data/raw/phishing_dataset.csv where has_https strongly separates classes. The 1.0 metrics reflect this small synthetic/curated split and do NOT represent verified real-world generalization.",
   "metrics": {
     "accuracy": 1.0,
     "precision": 1.0,
